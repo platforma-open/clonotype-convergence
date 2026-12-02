@@ -1,5 +1,13 @@
 # @platforma-open/milaboratories.clonotype-convergence.ui
 
+## 2.1.1
+
+### Patch Changes
+
+- 58adceb: update sdk
+- Updated dependencies [58adceb]
+  - @platforma-open/milaboratories.clonotype-convergence.model@2.1.1
+
 ## 2.1.0
 
 ### Minor Changes

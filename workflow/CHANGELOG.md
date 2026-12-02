@@ -1,5 +1,11 @@
 # @platforma-open/milaboratories.clonotype-convergence.workflow
 
+## 2.1.1
+
+### Patch Changes
+
+- 58adceb: update sdk
+
 ## 2.1.0
 
 ### Minor Changes
