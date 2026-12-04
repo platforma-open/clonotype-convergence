@@ -764,6 +764,7 @@ wf.body(func(args) {
 		// (columns clonotypeKey + scoreCol + hitCol + reproCol, named after the mode).
 		aggregateMode := func(scoreCol, hitCol, reproCol, methodName) {
 			cmd := exec.builder().
+				name("aggregate-mode").
 				software(aggregateSw).
 				resources(aggregateResources(1)).
 				arg("--input").arg("per_sample.tsv").
@@ -791,6 +792,7 @@ wf.body(func(args) {
 		// exactly as it is per sample.
 		aggregateClusterMode := func(filteredCol, reproCol, gateTsv, gateHitCol) {
 			cmd := exec.builder().
+				name("aggregate-cluster-filter").
 				software(aggregateSw).
 				resources(aggregateResources(1)).
 				arg("--input").arg("per_sample.tsv").
@@ -817,6 +819,7 @@ wf.body(func(args) {
 		// also computes is not.
 		aggregateIsotypes := func(scorePrefix, hitPrefix, methodName) {
 			cmd := exec.builder().
+				name("aggregate-isotypes").
 				software(aggregateSw).
 				resources(aggregateResources(len(compartments))).
 				arg("--input").arg("per_sample.tsv").
@@ -847,7 +850,7 @@ wf.body(func(args) {
 		// `statsWf`, not `wf`: the module-level `wf` is the workflow SDK import,
 		// and shadowing it inside a closure reads as a bug even when it isn't.
 		statsFor := func(aggTsv, hitCol) {
-			statsWf := pt.workflow()
+			statsWf := pt.workflow().name("hit-count-stats")
 			df := statsWf.frame(aggTsv, { xsvType: "tsv", inferSchema: false })
 			df.select(
 				pt.col(hitCol).count().alias("total"),
