@@ -40,6 +40,7 @@ self.body(func(inputs) {
 	// perIsotype). Materialised through a
 	// no-op exec because writeFile is the only way to turn text into a file.
 	packedFile := exec.builder().
+		name("write-packed-tsv").
 		cpu(1).
 		mem("512MiB").
 		cmd("env").

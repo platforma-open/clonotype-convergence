@@ -111,7 +111,7 @@ self.body(func(inputs) {
 	// would null the whole packed value and drop the clone's CDR3s). The CDR3s get
 	// the same treatment: the filtered table writes a missing value as an empty
 	// field rather than the quoted "" the xsv export writes.
-	encWf := pt.workflow()
+	encWf := pt.workflow().name("pack-convergence-input")
 	encDf := encWf.frame(rawInputTsv, { xsvType: "tsv", inferSchema: false })
 	// Keep a row only when its isotype is one of the kept values. A clonotype of
 	// unknown isotype — blank (null), or MiXCR's "cant_distinguish" — is dropped:

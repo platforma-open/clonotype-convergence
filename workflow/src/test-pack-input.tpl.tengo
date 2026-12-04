@@ -40,6 +40,7 @@ clonoAxisSpec := {
 // Text → file, through a no-op exec: writeFile is the only way to make one.
 textFile := func(name, content) {
 	return exec.builder().
+		name("write-test-file").
 		cpu(1).
 		mem("512MiB").
 		cmd("env").
