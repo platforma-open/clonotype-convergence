@@ -167,7 +167,7 @@ self.body(func(inputs) {
 			resources({ onCPU: {
 				cpu: 1,
 				ram: f.size("input").times(8).plus(f.gib(2)).
-					between(f.gib(2), f.gib(32)).
+					atLeast(f.gib(2)).
 					staticFallback("4GiB")
 			} }).
 			arg("--input").arg(inputName).
@@ -213,7 +213,7 @@ self.body(func(inputs) {
 		resources({ onCPU: {
 			cpu: 2,
 			ram: f.lineCount("perAa").times(4096).plus(f.gib(1)).
-				between(f.gib(1), f.gib(32)).
+				atLeast(f.gib(1)).
 				staticFallback("8GiB")
 		} }).
 		arg("--input").arg("per_aa.tsv").
@@ -328,7 +328,7 @@ self.body(func(inputs) {
 				resources({ onCPU: {
 					cpu: 1,
 					ram: f.size("input").times(8).plus(f.gib(1)).
-						between(f.gib(1), f.gib(32)).
+						atLeast(f.gib(1)).
 						staticFallback("4GiB")
 				} }).
 				arg("--input").arg("called.tsv").

@@ -743,7 +743,7 @@ wf.body(func(args) {
 			return { onCPU: {
 				cpu: 1,
 				ram: f.lineCount("perSample").times(512 + 16 * (nSets - 1)).plus(f.gib(1)).
-					between(f.gib(1), f.gib(32)).
+					atLeast(f.gib(1)).
 					staticFallback("8GiB")
 			} }
 		}
