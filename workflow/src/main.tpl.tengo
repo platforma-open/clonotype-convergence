@@ -778,7 +778,7 @@ wf.body(func(args) {
 				cmd = cmd.arg("--threshold").arg(string(threshold))
 			}
 			cmd = withCohort(cmd)
-			return cmd.run().getFile("aggregated.tsv")
+			return cmd.oomRetry().run().getFile("aggregated.tsv")
 		}
 
 		// aggregateClusterMode — the cluster-filtered column's own aggregation.
@@ -804,7 +804,7 @@ wf.body(func(args) {
 				addFile("gate.tsv", gateTsv).
 				saveFile("aggregated.tsv")
 			cmd = withCohort(cmd)
-			return cmd.run().getFile("aggregated.tsv")
+			return cmd.oomRetry().run().getFile("aggregated.tsv")
 		}
 
 		// aggregateIsotypes — every compartment's columns of one method in a single
@@ -833,7 +833,7 @@ wf.body(func(args) {
 			if methodName == "fast-STAR" {
 				cmd = cmd.arg("--threshold").arg(string(threshold))
 			}
-			res := withCohort(cmd).run()
+			res := withCohort(cmd).oomRetry().run()
 			out := {}
 			for i, _ in compartments {
 				out[string(i)] = res.getFile("aggregated_iso" + string(i) + ".tsv")

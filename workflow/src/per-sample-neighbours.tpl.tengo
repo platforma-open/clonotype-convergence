@@ -182,7 +182,7 @@ self.body(func(inputs) {
 		if !is_undefined(statusJson) {
 			cmd = cmd.addFile("status.json", statusJson)
 		}
-		return cmd.saveFile("fullstar.tsv").run().getFile("fullstar.tsv")
+		return cmd.saveFile("fullstar.tsv").oomRetry().run().getFile("fullstar.tsv")
 	}
 
 	ptRes := ptwf.run()
@@ -234,6 +234,7 @@ self.body(func(inputs) {
 	neighboursCmd := neighboursBuilder.
 		saveStdoutContent().
 		cacheHours(24).
+		oomRetry().
 		run()
 
 	// Stage 2 — hit calling, PARALLEL modes. fast-STAR runs on
@@ -337,6 +338,7 @@ self.body(func(inputs) {
 				arg("--size-column").arg(mode.size).
 				addFile("called.tsv", finalTsv, { tag: "input" }).
 				saveFile(outName).
+				oomRetry().
 				run()
 			finalTsv = clusterCmd.getFile(outName)
 		}
