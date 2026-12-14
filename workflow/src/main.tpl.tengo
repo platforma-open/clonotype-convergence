@@ -734,16 +734,14 @@ wf.body(func(args) {
 		// per_sample.tsv spans EVERY sample, so aggregation is a whole-dataset
 		// step and its budget has to track the dataset. aggregate.py reads four
 		// columns and holds one Python string per row for the clonotype key, so
-		// the cost is per row, not per byte: measured 305 B/row at 6M rows and
-		// 198 B/row at 18M (it falls as the fixed overhead amortises). 512 B/row
-		// is ~2.5x the extrapolated cost at the sizes we have seen. Each further
+		// the cost is per row, not per byte. 800 B/row is 2x measured need. Each further
 		// column set read in the same call adds a score (8 B) and a hit (1 B) per
 		// row; 16 B covers it.
 		aggregateResources := func(nSets) {
 			return { onCPU: {
 				cpu: 1,
-				ram: f.lineCount("perSample").times(512 + 16 * (nSets - 1)).plus(f.gib(1)).
-					between(f.gib(1), f.gib(32)).
+				ram: f.lineCount("perSample").times(800 + 16 * (nSets - 1)).plus(f.gib(1)).
+					atLeast(f.gib(1)).
 					staticFallback("8GiB")
 			} }
 		}
@@ -780,7 +778,7 @@ wf.body(func(args) {
 				cmd = cmd.arg("--threshold").arg(string(threshold))
 			}
 			cmd = withCohort(cmd)
-			return cmd.run().getFile("aggregated.tsv")
+			return cmd.oomRetry().run().getFile("aggregated.tsv")
 		}
 
 		// aggregateClusterMode — the cluster-filtered column's own aggregation.
@@ -806,7 +804,7 @@ wf.body(func(args) {
 				addFile("gate.tsv", gateTsv).
 				saveFile("aggregated.tsv")
 			cmd = withCohort(cmd)
-			return cmd.run().getFile("aggregated.tsv")
+			return cmd.oomRetry().run().getFile("aggregated.tsv")
 		}
 
 		// aggregateIsotypes — every compartment's columns of one method in a single
@@ -835,7 +833,7 @@ wf.body(func(args) {
 			if methodName == "fast-STAR" {
 				cmd = cmd.arg("--threshold").arg(string(threshold))
 			}
-			res := withCohort(cmd).run()
+			res := withCohort(cmd).oomRetry().run()
 			out := {}
 			for i, _ in compartments {
 				out[string(i)] = res.getFile("aggregated_iso" + string(i) + ".tsv")
