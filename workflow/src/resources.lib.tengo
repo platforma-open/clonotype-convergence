@@ -1,0 +1,18 @@
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
+
+// per_sample.tsv spans EVERY sample, so aggregation is a whole-dataset
+// step and its budget has to track the dataset. aggregate.py reads four
+// columns and holds one Python string per row for the clonotype key, so
+// the cost is per row, not per byte. 800 B/row is 2x measured need. Each further
+// column set read in the same call adds a score (8 B) and a hit (1 B) per
+// row; 16 B covers it.
+aggregate := func(nSets) {
+	return { onCPU: {
+		cpu: 1,
+		ram: f.lineCount("perSample").times(800 + 16 * (nSets - 1)).plus(f.gib(1)).
+			atLeast(f.gib(1)).
+			staticFallback("8GiB")
+	} }
+}
+
+export { aggregate: aggregate }

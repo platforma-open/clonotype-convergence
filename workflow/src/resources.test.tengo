@@ -1,0 +1,17 @@
+test := import("@platforma-sdk/workflow-tengo:test")
+units := import("@platforma-sdk/workflow-tengo:units")
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
+resources := import(":resources")
+
+TestAggregateResources := func() {
+	files := ["per_sample.tsv"]
+	eval := func(nSets, rows) {
+		ram := resources.aggregate(nSets).onCPU.ram
+		ast := f.resolveAst(ram, { perSample: files }, files)
+		return f.evaluateResource(ast, { lineCount: func(files) { return rows } }, "test")
+	}
+	test.isEqual(units.GiB, eval(1, 0))
+	test.isEqual(units.GiB + 800000, eval(1, 1000))
+	test.isEqual(units.GiB + 832000, eval(3, 1000))
+	test.isEqual("8GiB", f.fallbackOf(resources.aggregate(3).onCPU.ram))
+}

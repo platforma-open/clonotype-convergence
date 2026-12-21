@@ -49,7 +49,7 @@ columnValue := import("@platforma-sdk/workflow-tengo:workflow.column-value")
 json := import("json")
 times := import("times")
 
-f := exec.formula
+resources := import(":resources")
 
 packInputTpl := assets.importTemplate(":pack-input")
 perSampleNeighboursTpl := assets.importTemplate(":per-sample-neighbours")
@@ -732,21 +732,6 @@ wf.body(func(args) {
 			metaTsv = metaBuilder.build()
 		}
 
-		// per_sample.tsv spans EVERY sample, so aggregation is a whole-dataset
-		// step and its budget has to track the dataset. aggregate.py reads four
-		// columns and holds one Python string per row for the clonotype key, so
-		// the cost is per row, not per byte. 800 B/row is 2x measured need. Each further
-		// column set read in the same call adds a score (8 B) and a hit (1 B) per
-		// row; 16 B covers it.
-		aggregateResources := func(nSets) {
-			return { onCPU: {
-				cpu: 1,
-				ram: f.lineCount("perSample").times(800 + 16 * (nSets - 1)).plus(f.gib(1)).
-					atLeast(f.gib(1)).
-					staticFallback("8GiB")
-			} }
-		}
-
 		// withCohort — the sample universe and the expected-at filter, common to
 		// every aggregation.
 		withCohort := func(cmd) {
@@ -764,7 +749,7 @@ wf.body(func(args) {
 		aggregateMode := func(scoreCol, hitCol, reproCol, methodName) {
 			cmd := exec.builder().
 				software(aggregateSw).
-				resources(aggregateResources(1)).
+				resources(resources.aggregate(1)).
 				arg("--input").arg("per_sample.tsv").
 				arg("--output").arg("aggregated.tsv").
 				arg("--chain").arg(chainName).
@@ -791,7 +776,7 @@ wf.body(func(args) {
 		aggregateClusterMode := func(filteredCol, reproCol, gateTsv, gateHitCol) {
 			cmd := exec.builder().
 				software(aggregateSw).
-				resources(aggregateResources(1)).
+				resources(resources.aggregate(1)).
 				arg("--input").arg("per_sample.tsv").
 				arg("--output").arg("aggregated.tsv").
 				arg("--chain").arg(chainName).
@@ -817,7 +802,7 @@ wf.body(func(args) {
 		aggregateIsotypes := func(scorePrefix, hitPrefix, methodName) {
 			cmd := exec.builder().
 				software(aggregateSw).
-				resources(aggregateResources(len(compartments))).
+				resources(resources.aggregate(len(compartments))).
 				arg("--input").arg("per_sample.tsv").
 				arg("--chain").arg(chainName).
 				arg("--method").arg(methodName)
