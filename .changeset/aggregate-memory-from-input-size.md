@@ -4,4 +4,4 @@
 "@platforma-open/milaboratories.clonotype-convergence.kind": patch
 ---
 
-The cross-sample aggregation step asks for more memory per clonotype row and is no longer capped at 32 GiB, so large datasets no longer run out of memory there. A step that runs out of memory now retries up to twice, each time with double the memory.
+Cross-sample aggregation requests more memory per clonotype row and removes the 32 GiB cap. On supported queues, neighbour and aggregation jobs can retry twice after an out-of-memory failure, doubling memory each time.

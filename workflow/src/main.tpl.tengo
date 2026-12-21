@@ -40,6 +40,7 @@ wf := import("@platforma-sdk/workflow-tengo:workflow")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 render := import("@platforma-sdk/workflow-tengo:render")
 exec := import("@platforma-sdk/workflow-tengo:exec")
+retry := import(":retry")
 pframes := import("@platforma-sdk/workflow-tengo:pframes")
 xsv := import("@platforma-sdk/workflow-tengo:pframes.xsv")
 pSpec := import("@platforma-sdk/workflow-tengo:pframes.spec")
@@ -778,7 +779,7 @@ wf.body(func(args) {
 				cmd = cmd.arg("--threshold").arg(string(threshold))
 			}
 			cmd = withCohort(cmd)
-			return cmd.oomRetry().run().getFile("aggregated.tsv")
+			return retry.run(cmd).getFile("aggregated.tsv")
 		}
 
 		// aggregateClusterMode — the cluster-filtered column's own aggregation.
@@ -804,7 +805,7 @@ wf.body(func(args) {
 				addFile("gate.tsv", gateTsv).
 				saveFile("aggregated.tsv")
 			cmd = withCohort(cmd)
-			return cmd.oomRetry().run().getFile("aggregated.tsv")
+			return retry.run(cmd).getFile("aggregated.tsv")
 		}
 
 		// aggregateIsotypes — every compartment's columns of one method in a single
@@ -833,7 +834,7 @@ wf.body(func(args) {
 			if methodName == "fast-STAR" {
 				cmd = cmd.arg("--threshold").arg(string(threshold))
 			}
-			res := withCohort(cmd).oomRetry().run()
+			res := retry.run(withCohort(cmd))
 			out := {}
 			for i, _ in compartments {
 				out[string(i)] = res.getFile("aggregated_iso" + string(i) + ".tsv")

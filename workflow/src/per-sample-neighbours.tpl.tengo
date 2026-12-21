@@ -14,6 +14,7 @@
 self := import("@platforma-sdk/workflow-tengo:tpl")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 exec := import("@platforma-sdk/workflow-tengo:exec")
+retry := import(":retry")
 xsv := import("@platforma-sdk/workflow-tengo:pframes.xsv")
 pt := import("@platforma-sdk/workflow-tengo:pt")
 smart := import("@platforma-sdk/workflow-tengo:smart")
@@ -182,7 +183,7 @@ self.body(func(inputs) {
 		if !is_undefined(statusJson) {
 			cmd = cmd.addFile("status.json", statusJson)
 		}
-		return cmd.saveFile("fullstar.tsv").oomRetry().run().getFile("fullstar.tsv")
+		return retry.run(cmd.saveFile("fullstar.tsv")).getFile("fullstar.tsv")
 	}
 
 	ptRes := ptwf.run()
@@ -231,11 +232,7 @@ self.body(func(inputs) {
 			saveFile("status_iso" + string(i) + ".json").
 			saveFileContent("status_iso" + string(i) + ".json")
 	}
-	neighboursCmd := neighboursBuilder.
-		saveStdoutContent().
-		cacheHours(24).
-		oomRetry().
-		run()
+	neighboursCmd := retry.run(neighboursBuilder.saveStdoutContent().cacheHours(24))
 
 	// Stage 2 — hit calling, PARALLEL modes. fast-STAR runs on
 	// EVERY chain (the always-on baseline); full-STAR is ADDED when this chain's
@@ -321,7 +318,7 @@ self.body(func(inputs) {
 			// the HIT count — ~11 min at 20K hits, ~4h at 100K. No budget bounds
 			// that; it needs the eps=1/min_samples=1 clustering rewritten as
 			// connected components over a Levenshtein-1 neighbour join.
-			clusterCmd := exec.builder().
+			clusterCmd := retry.run(exec.builder().
 				software(clusterFilterSw).
 				resources({ onCPU: {
 					cpu: 1,
@@ -337,9 +334,7 @@ self.body(func(inputs) {
 				arg("--filtered-column").arg(mode.filtered).
 				arg("--size-column").arg(mode.size).
 				addFile("called.tsv", finalTsv, { tag: "input" }).
-				saveFile(outName).
-				oomRetry().
-				run()
+				saveFile(outName))
 			finalTsv = clusterCmd.getFile(outName)
 		}
 	}

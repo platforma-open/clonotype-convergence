@@ -1,0 +1,12 @@
+execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
+execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
+
+// Older queues start directly with the largest retry request.
+run := func(cmd) {
+	if execLimits.oomFallbacksSupported(execConstants.HEAVY_QUEUE) {
+		cmd.oomRetry()
+	}
+	return cmd.run()
+}
+
+export { run: run }
