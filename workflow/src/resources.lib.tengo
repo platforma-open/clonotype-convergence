@@ -11,6 +11,7 @@ combinedExport := { intercept: 5632 * units.MiB, slope: 25 }
 // the cost is per row, not per byte. 800 B/row is 2x measured need. Each further
 // column set read in the same call adds a score (8 B) and a hit (1 B) per
 // row; 16 B covers it.
+// Backends without line counts keep the 8 GiB aggregation fallback.
 aggregate := func(nSets) {
 	return { onCPU: {
 		cpu: 1,
