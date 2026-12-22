@@ -1,0 +1,16 @@
+execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
+execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
+
+configure := func(cmd, supportsRetry) {
+	// Without OOM reporting, oomRetry() starts with the largest retry
+	// allocation. Keep the initial request on unsupported queues.
+	if supportsRetry(execConstants.HEAVY_QUEUE) {
+		cmd.oomRetry()
+	}
+	return cmd
+}
+
+export {
+	configure: configure,
+	run: func(cmd) { return configure(cmd, execLimits.oomFallbacksSupported).run() }
+}

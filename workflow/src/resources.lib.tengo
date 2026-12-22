@@ -1,0 +1,43 @@
+execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
+units := import("@platforma-sdk/workflow-tengo:units")
+
+// Full-project exports. The per-sample results carry more columns per input byte.
+inputExport := { intercept: 4 * units.GiB, slope: 14 }
+combinedExport := { intercept: 5632 * units.MiB, slope: 25 }
+
+// Aggregation keeps one row per clonotype. Additional isotype sets add
+// columns and temporary copies, budgeted at 112 bytes per row per set.
+// Backends without line counts keep the 8 GiB aggregation fallback.
+aggregate := func(nSets) {
+	return { onCPU: {
+		cpu: 1,
+		ram: f.lineCount("perSample").times(800 + 112 * (nSets - 1)).plus(f.gib(1)).
+			atLeast(f.gib(1)).
+			staticFallback("8GiB")
+	} }
+}
+
+// The neighbour trie scales with the number of unique amino acid sequences.
+// Allow 6 KiB per row including per-isotype scores, or 8 GiB without line counts.
+neighbours := { onCPU: {
+	cpu: 2,
+	ram: f.lineCount("perAa").times(6144).plus(f.gib(1)).staticFallback("8GiB")
+} }
+
+isotypeJoin := func(wf, supportsRetry) {
+	// Raise the retry-enabled slope from 7 to 8. Keep the SDK's larger
+	// default of 10 on queues without retries.
+	if supportsRetry(execConstants.MEDIUM_QUEUE) {
+		wf.memSlope(8)
+	}
+	return wf
+}
+
+export {
+	aggregate: aggregate,
+	neighbours: neighbours,
+	isotypeJoin: isotypeJoin,
+	inputExport: inputExport,
+	combinedExport: combinedExport
+}

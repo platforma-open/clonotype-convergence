@@ -40,6 +40,7 @@ wf := import("@platforma-sdk/workflow-tengo:workflow")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 render := import("@platforma-sdk/workflow-tengo:render")
 exec := import("@platforma-sdk/workflow-tengo:exec")
+retry := import(":retry")
 pframes := import("@platforma-sdk/workflow-tengo:pframes")
 xsv := import("@platforma-sdk/workflow-tengo:pframes.xsv")
 pSpec := import("@platforma-sdk/workflow-tengo:pframes.spec")
@@ -48,7 +49,8 @@ columnValue := import("@platforma-sdk/workflow-tengo:workflow.column-value")
 json := import("json")
 times := import("times")
 
-f := exec.formula
+resources := import(":resources")
+tables := import(":exports")
 
 packInputTpl := assets.importTemplate(":pack-input")
 perSampleNeighboursTpl := assets.importTemplate(":per-sample-neighbours")
@@ -632,27 +634,15 @@ wf.body(func(args) {
 		// Combined per-sample convergence TSV (keyed by the sampleId),
 		// reused for the hit-count badge.
 		//
-		// xsv.exportFrame writes each column's pl7.app/label as the TSV header, so
-		// build a header-stable pframe (field-name labels on the value columns and
-		// "sampleId"/"clonotypeKey" on the axes) — otherwise the rich table labels
-		// would become the headers and the stats pt couldn't find
-		// "starHit" / "sampleId".
-		exportSrcBuilder := pframes.pFrameBuilder()
+		exportColumns := []
 		for columnName in perSampleResult.listXsvColumns("neighbours") {
-			origSpec := perSampleResult.outputSpec("neighbours", columnName)
-			exportSrcBuilder.add(columnName, {
-				kind: "PColumn",
-				name: origSpec.name,
-				valueType: origSpec.valueType,
-				domain: origSpec.domain,
-				annotations: { "pl7.app/label": columnName },
-				axesSpec: [
-					{ name: anchorSpec.axesSpec[0].name, type: anchorSpec.axesSpec[0].type, domain: anchorSpec.axesSpec[0].domain, annotations: { "pl7.app/label": "sampleId" } },
-					{ name: anchorSpec.axesSpec[1].name, type: anchorSpec.axesSpec[1].type, domain: anchorSpec.axesSpec[1].domain, annotations: { "pl7.app/label": "clonotypeKey" } }
-				]
-			}, perSampleResult.outputData("neighbours", columnName))
+			exportColumns = append(exportColumns, {
+				name: columnName,
+				spec: perSampleResult.outputSpec("neighbours", columnName),
+				data: perSampleResult.outputData("neighbours", columnName)
+			})
 		}
-		perSampleTsv := xsv.exportFrame(exportSrcBuilder.build(), "tsv", {})
+		perSampleTsv := tables.combined(exportColumns)
 
 		// Trace label carries the distinguishing settings (threshold(s),
 		// nMin, cluster filter) so downstream deriveDistinctLabels can tell
@@ -731,23 +721,6 @@ wf.body(func(args) {
 			metaTsv = metaBuilder.build()
 		}
 
-		// per_sample.tsv spans EVERY sample, so aggregation is a whole-dataset
-		// step and its budget has to track the dataset. aggregate.py reads four
-		// columns and holds one Python string per row for the clonotype key, so
-		// the cost is per row, not per byte: measured 305 B/row at 6M rows and
-		// 198 B/row at 18M (it falls as the fixed overhead amortises). 512 B/row
-		// is ~2.5x the extrapolated cost at the sizes we have seen. Each further
-		// column set read in the same call adds a score (8 B) and a hit (1 B) per
-		// row; 16 B covers it.
-		aggregateResources := func(nSets) {
-			return { onCPU: {
-				cpu: 1,
-				ram: f.lineCount("perSample").times(512 + 16 * (nSets - 1)).plus(f.gib(1)).
-					between(f.gib(1), f.gib(32)).
-					staticFallback("8GiB")
-			} }
-		}
-
 		// withCohort — the sample universe and the expected-at filter, common to
 		// every aggregation.
 		withCohort := func(cmd) {
@@ -765,7 +738,7 @@ wf.body(func(args) {
 		aggregateMode := func(scoreCol, hitCol, reproCol, methodName) {
 			cmd := exec.builder().
 				software(aggregateSw).
-				resources(aggregateResources(1)).
+				resources(resources.aggregate(1)).
 				arg("--input").arg("per_sample.tsv").
 				arg("--output").arg("aggregated.tsv").
 				arg("--chain").arg(chainName).
@@ -780,7 +753,7 @@ wf.body(func(args) {
 				cmd = cmd.arg("--threshold").arg(string(threshold))
 			}
 			cmd = withCohort(cmd)
-			return cmd.run().getFile("aggregated.tsv")
+			return retry.run(cmd).getFile("aggregated.tsv")
 		}
 
 		// aggregateClusterMode — the cluster-filtered column's own aggregation.
@@ -792,7 +765,7 @@ wf.body(func(args) {
 		aggregateClusterMode := func(filteredCol, reproCol, gateTsv, gateHitCol) {
 			cmd := exec.builder().
 				software(aggregateSw).
-				resources(aggregateResources(1)).
+				resources(resources.aggregate(1)).
 				arg("--input").arg("per_sample.tsv").
 				arg("--output").arg("aggregated.tsv").
 				arg("--chain").arg(chainName).
@@ -806,7 +779,7 @@ wf.body(func(args) {
 				addFile("gate.tsv", gateTsv).
 				saveFile("aggregated.tsv")
 			cmd = withCohort(cmd)
-			return cmd.run().getFile("aggregated.tsv")
+			return retry.run(cmd).getFile("aggregated.tsv")
 		}
 
 		// aggregateIsotypes — every compartment's columns of one method in a single
@@ -818,7 +791,7 @@ wf.body(func(args) {
 		aggregateIsotypes := func(scorePrefix, hitPrefix, methodName) {
 			cmd := exec.builder().
 				software(aggregateSw).
-				resources(aggregateResources(len(compartments))).
+				resources(resources.aggregate(len(compartments))).
 				arg("--input").arg("per_sample.tsv").
 				arg("--chain").arg(chainName).
 				arg("--method").arg(methodName)
@@ -835,7 +808,7 @@ wf.body(func(args) {
 			if methodName == "fast-STAR" {
 				cmd = cmd.arg("--threshold").arg(string(threshold))
 			}
-			res := withCohort(cmd).run()
+			res := retry.run(withCohort(cmd))
 			out := {}
 			for i, _ in compartments {
 				out[string(i)] = res.getFile("aggregated_iso" + string(i) + ".tsv")

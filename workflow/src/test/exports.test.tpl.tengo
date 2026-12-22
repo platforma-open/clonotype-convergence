@@ -1,0 +1,15 @@
+self := import("@platforma-sdk/workflow-tengo:tpl")
+file := import("@platforma-sdk/workflow-tengo:file")
+tables := import(":exports")
+
+self.defineOutputs("plain", "filtered", "combined")
+self.body(func(inputs) {
+	column := func(name) { return { name: name, spec: inputs.specs[name], data: inputs[name] } }
+	rows := column("abundance")
+	columns := [column("label")]
+	return {
+		plain: file.exportFile(tables.input(rows, columns, undefined)),
+		filtered: file.exportFile(tables.input(rows, columns, column("subset"))),
+		combined: file.exportFile(tables.combined([rows, column("score")]))
+	}
+})
