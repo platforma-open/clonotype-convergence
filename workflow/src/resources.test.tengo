@@ -1,3 +1,4 @@
+pt := import("@platforma-sdk/workflow-tengo:pt")
 test := import("@platforma-sdk/workflow-tengo:test")
 units := import("@platforma-sdk/workflow-tengo:units")
 f := import("@platforma-sdk/workflow-tengo:exec.formula")
@@ -13,7 +14,8 @@ TestAggregateResources := func() {
 	}
 	test.isEqual(units.GiB, eval(1, 0))
 	test.isEqual(units.GiB + 800000, eval(1, 1000))
-	test.isEqual(units.GiB + 832000, eval(3, 1000))
+	test.isEqual(units.GiB + 1024000, eval(3, 1000))
+	test.isEqual(units.GiB + 44553600000, eval(5, 35700000))
 	test.isEqual(units.GiB + 40000000000, eval(1, 50000000))
 	test.isEqual("8GiB", f.fallbackOf(resources.aggregate(3).onCPU.ram))
 }
@@ -28,4 +30,34 @@ TestExportMemory := func() {
 	}
 	check(resources.inputExport, 4 * units.GiB, 18 * units.GiB)
 	check(resources.combinedExport, 5632 * units.MiB, 31232 * units.MiB)
+}
+
+TestNeighbourMemory := func() {
+	req := resources.neighbours.onCPU
+	test.isEqual(2, req.cpu)
+	test.isEqual("8GiB", f.fallbackOf(req.ram))
+	files := ["per_aa.tsv"]
+	ast := f.resolveAst(req.ram, { perAa: files }, files)
+	eval := func(rows) {
+		return f.evaluateResource(ast, { lineCount: func(names) { return rows } }, "ram")
+	}
+	test.isEqual(units.GiB, eval(0))
+	test.isEqual(units.GiB + 6144000000, eval(1000000))
+	test.isEqual(37 * units.GiB, eval(6291456))
+}
+
+TestIsotypeJoinMemory := func() {
+	for enabled in [false, true] {
+		wf := pt.workflow()
+		slope := wf.memSlope
+		opts := { canRetry: enabled }
+		wf.memSlope = func(n) { opts.slope = n; return slope(n) }
+		resources.isotypeJoin(wf, func(queue) {
+			test.isEqual("medium", queue)
+			return enabled
+		})
+		ast := f.resolveAst(sizing.ramFormula(opts), {}, ["query.tsv"])
+		ram := f.evaluateResource(ast, { size: func(files) { return units.GiB } }, "ram")
+		test.isEqual((enabled ? 10 : 14) * units.GiB, ram)
+	}
 }
