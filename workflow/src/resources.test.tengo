@@ -26,6 +26,6 @@ TestExportMemory := func() {
 		test.isEqual(base, f.fallbackOf(ram))
 		test.isEqual(expected, f.evaluateResource(ast, { size: func(files) { return units.GiB } }, "test"))
 	}
-	check(resources.inputExport, 4 * units.GiB, 17 * units.GiB)
-	check(resources.combinedExport, 5632 * units.MiB, 27136 * units.MiB)
+	check(resources.inputExport, 4 * units.GiB, 18 * units.GiB)
+	check(resources.combinedExport, 5632 * units.MiB, 31232 * units.MiB)
 }

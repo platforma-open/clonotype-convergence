@@ -2,8 +2,8 @@ f := import("@platforma-sdk/workflow-tengo:exec.formula")
 units := import("@platforma-sdk/workflow-tengo:units")
 
 // Full-project exports. The per-sample results carry more columns per input byte.
-inputExport := { intercept: 4 * units.GiB, slope: 13 }
-combinedExport := { intercept: 5632 * units.MiB, slope: 21 }
+inputExport := { intercept: 4 * units.GiB, slope: 14 }
+combinedExport := { intercept: 5632 * units.MiB, slope: 25 }
 
 // per_sample.tsv spans EVERY sample, so aggregation is a whole-dataset
 // step and its budget has to track the dataset. aggregate.py reads four
