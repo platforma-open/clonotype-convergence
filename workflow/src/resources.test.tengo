@@ -2,6 +2,7 @@ test := import("@platforma-sdk/workflow-tengo:test")
 units := import("@platforma-sdk/workflow-tengo:units")
 f := import("@platforma-sdk/workflow-tengo:exec.formula")
 resources := import(":resources")
+sizing := import("@platforma-sdk/workflow-tengo:pt.sizing")
 
 TestAggregateResources := func() {
 	files := ["per_sample.tsv"]
@@ -13,5 +14,18 @@ TestAggregateResources := func() {
 	test.isEqual(units.GiB, eval(1, 0))
 	test.isEqual(units.GiB + 800000, eval(1, 1000))
 	test.isEqual(units.GiB + 832000, eval(3, 1000))
+	test.isEqual(units.GiB + 40000000000, eval(1, 50000000))
 	test.isEqual("8GiB", f.fallbackOf(resources.aggregate(3).onCPU.ram))
+}
+
+TestExportMemory := func() {
+	files := ["table.parquet"]
+	check := func(config, base, expected) {
+		ram := sizing.ramFormula(config)
+		ast := f.resolveAst(ram, {}, files)
+		test.isEqual(base, f.fallbackOf(ram))
+		test.isEqual(expected, f.evaluateResource(ast, { size: func(files) { return units.GiB } }, "test"))
+	}
+	check(resources.inputExport, 4 * units.GiB, 17 * units.GiB)
+	check(resources.combinedExport, 5632 * units.MiB, 27136 * units.MiB)
 }

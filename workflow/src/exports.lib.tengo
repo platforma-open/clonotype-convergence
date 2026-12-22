@@ -1,0 +1,55 @@
+pt := import("@platforma-sdk/workflow-tengo:pt")
+resources := import(":resources")
+
+// Direct PTabler exports preserve the two axis labels while allowing a separate
+// memory slope for the input join and the wider per-sample results.
+write := func(memory, frame, axes, names, fillMissing) {
+	wf := pt.workflow().memIntercept(memory.intercept).memSlope(memory.slope)
+	selectors := [
+		pt.sc.axis(axes[0]).alias("sampleId"),
+		pt.sc.axis(axes[1]).alias("clonotypeKey")
+	]
+	if fillMissing {
+		selectors = [selectors[1], selectors[0]]
+	}
+	for name in names {
+		selectors = append(selectors, pt.col(name))
+	}
+	df := wf.frame(frame)
+	if fillMissing {
+		// Match tsvFileBuilder's empty-string representation for missing values.
+		df = df.select(pt.sc.numeric().fillNull(""), pt.sc.string().fillNull(""))
+	}
+	df.select(selectors...).save("result.tsv")
+	return wf.run().getFile("result.tsv")
+}
+
+// Keep the original builder order: the plain table starts with the
+// single-axis fields, while the subset table starts with its primary column.
+input := func(abundance, columns, subset) {
+	rows := pt.p.column("abundance", abundance)
+	entries := []
+	names := []
+	for col in columns {
+		entries = append(entries, pt.p.column(col.name, col))
+		names = append(names, col.name)
+	}
+	if is_undefined(subset) {
+		frame := pt.p.full(append(entries, rows)...)
+		return write(resources.inputExport, frame, abundance.spec.axesSpec, append(names, "abundance"), true)
+	}
+	frame := pt.p.outer(pt.p.inner(rows, pt.p.column("subset", subset)), entries...)
+	return write(resources.inputExport, frame, abundance.spec.axesSpec, append(["abundance"], names...), false)
+}
+
+combined := func(columns) {
+	entries := []
+	names := []
+	for col in columns {
+		entries = append(entries, pt.p.column(col.name, col))
+		names = append(names, col.name)
+	}
+	return write(resources.combinedExport, pt.p.full(entries...), columns[0].spec.axesSpec, names, false)
+}
+
+export { input: input, combined: combined }

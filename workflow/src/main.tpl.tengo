@@ -50,6 +50,7 @@ json := import("json")
 times := import("times")
 
 resources := import(":resources")
+tables := import(":exports")
 
 packInputTpl := assets.importTemplate(":pack-input")
 perSampleNeighboursTpl := assets.importTemplate(":per-sample-neighbours")
@@ -633,27 +634,15 @@ wf.body(func(args) {
 		// Combined per-sample convergence TSV (keyed by the sampleId),
 		// reused for the hit-count badge.
 		//
-		// xsv.exportFrame writes each column's pl7.app/label as the TSV header, so
-		// build a header-stable pframe (field-name labels on the value columns and
-		// "sampleId"/"clonotypeKey" on the axes) — otherwise the rich table labels
-		// would become the headers and the stats pt couldn't find
-		// "starHit" / "sampleId".
-		exportSrcBuilder := pframes.pFrameBuilder()
+		exportColumns := []
 		for columnName in perSampleResult.listXsvColumns("neighbours") {
-			origSpec := perSampleResult.outputSpec("neighbours", columnName)
-			exportSrcBuilder.add(columnName, {
-				kind: "PColumn",
-				name: origSpec.name,
-				valueType: origSpec.valueType,
-				domain: origSpec.domain,
-				annotations: { "pl7.app/label": columnName },
-				axesSpec: [
-					{ name: anchorSpec.axesSpec[0].name, type: anchorSpec.axesSpec[0].type, domain: anchorSpec.axesSpec[0].domain, annotations: { "pl7.app/label": "sampleId" } },
-					{ name: anchorSpec.axesSpec[1].name, type: anchorSpec.axesSpec[1].type, domain: anchorSpec.axesSpec[1].domain, annotations: { "pl7.app/label": "clonotypeKey" } }
-				]
-			}, perSampleResult.outputData("neighbours", columnName))
+			exportColumns = append(exportColumns, {
+				name: columnName,
+				spec: perSampleResult.outputSpec("neighbours", columnName),
+				data: perSampleResult.outputData("neighbours", columnName)
+			})
 		}
-		perSampleTsv := xsv.exportFrame(exportSrcBuilder.build(), "tsv", {})
+		perSampleTsv := tables.combined(exportColumns)
 
 		// Trace label carries the distinguishing settings (threshold(s),
 		// nMin, cluster filter) so downstream deriveDistinctLabels can tell
