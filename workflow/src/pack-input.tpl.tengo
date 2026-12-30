@@ -30,44 +30,15 @@
 // static), because processColumn needs the spec as a concrete value at
 // graph-build time; only the data rides through this template's pinned output.
 self := import("@platforma-sdk/workflow-tengo:tpl")
-pframes := import("@platforma-sdk/workflow-tengo:pframes")
+exports := import(":exports")
 xsv := import("@platforma-sdk/workflow-tengo:pframes.xsv")
 pt := import("@platforma-sdk/workflow-tengo:pt")
 
 self.defineOutputs("packed")
 
-// A TSV builder restricted to the rows of an optional subset column. Without one it is
-// the plain xsv builder. With one, addRows adds the filtered primary that sets the rows,
-// and add left-joins a column onto them.
-newTableBuilder := func(filterColumn) {
-	if is_undefined(filterColumn) {
-		b := pframes.tsvFileBuilder()
-		return {
-			add: b.add,
-			addRows: b.add,
-			setAxisHeader: b.setAxisHeader,
-			build: b.build
-		}
-	}
-	tb := pframes.tableBuilder("tsv").setColumnJoin("left")
-	return {
-		add: func(column, opts) { tb.addColumn(column, opts) },
-		addRows: func(column, opts) {
-			tb.addPrimary("main", { __isPrimaryRef: "v1", column: column, filter: filterColumn }, opts)
-		},
-		setAxisHeader: func(matcher, header) { tb.setAxisHeader(matcher, header) },
-		build: func() { return tb.build() }
-	}
-}
-
 self.body(func(inputs) {
 	sampleAxisSpec := inputs.sampleAxisSpec
 	clonoAxisSpec := inputs.clonoAxisSpec
-
-	// No cpu/mem on the three steps below: this is the only whole-project step
-	// of the block (the rest runs per-sample), and the k8s runner turns a
-	// declared request into a hard container limit. Unset, the SDK sizes them
-	// from the actual input; a fixed 4GiB OOM-killed the join on big projects.
 
 	// Build one TSV keyed by (sampleId, clonotypeKey). Clean axis headers so the
 	// pt encode below references fixed names. abundance is the only 2-axis
@@ -80,12 +51,10 @@ self.body(func(inputs) {
 	if !is_undefined(inputs.filterData) {
 		filterColumn = { spec: inputs.filterSpec, data: inputs.filterData }
 	}
-	rawTsvBuilder := newTableBuilder(filterColumn)
-	rawTsvBuilder.setAxisHeader(sampleAxisSpec.name, "sampleId")
-	rawTsvBuilder.setAxisHeader(clonoAxisSpec.name, "clonotypeKey")
-	rawTsvBuilder.add({ spec: inputs.aaSpec, data: inputs.aaData }, { header: "aaSeqCDR3" })
-	rawTsvBuilder.add({ spec: inputs.ntSpec, data: inputs.ntData }, { header: "nSeqCDR3" })
-	rawTsvBuilder.addRows({ spec: inputs.abundanceSpec, data: inputs.abundanceData }, { header: "abundance" })
+	columns := [
+		{ name: "aaSeqCDR3", spec: inputs.aaSpec, data: inputs.aaData },
+		{ name: "nSeqCDR3", spec: inputs.ntSpec, data: inputs.ntData }
+	]
 	// full-STAR path is driven by the EXPLICIT hasPgen flag from the caller
 	// (NOT inferred from pgenData presence) — the per-sample body uses the same
 	// flag for the unpack pattern, so pack/unpack field counts always agree
@@ -95,15 +64,15 @@ self.body(func(inputs) {
 	hasPgen := inputs.hasPgen == true
 	pgenPresent := hasPgen && !is_undefined(inputs.pgenData)
 	if pgenPresent {
-		rawTsvBuilder.add({ spec: inputs.pgenSpec, data: inputs.pgenData }, { header: "Pgen" })
+		columns = append(columns, { name: "Pgen", spec: inputs.pgenSpec, data: inputs.pgenData })
 	}
 	// Optional isotype filter: the heavy chain's per-clonotype isotype, joined
 	// here only to drop rows below; it is not packed.
 	hasIsotypeFilter := !is_undefined(inputs.isotypeData)
 	if hasIsotypeFilter {
-		rawTsvBuilder.add({ spec: inputs.isotypeSpec, data: inputs.isotypeData }, { header: "isotype" })
+		columns = append(columns, { name: "isotype", spec: inputs.isotypeSpec, data: inputs.isotypeData })
 	}
-	rawInputTsv := rawTsvBuilder.build()
+	rawInputTsv := exports.input({ spec: inputs.abundanceSpec, data: inputs.abundanceData }, columns, filterColumn)
 
 	// Pack aaSeqCDR3|nSeqCDR3(|Pgen) into one String per row (abundance is
 	// dropped by the select — it was only needed to establish the sampleId rows

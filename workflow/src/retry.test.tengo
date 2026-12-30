@@ -1,0 +1,22 @@
+test := import("@platforma-sdk/workflow-tengo:test")
+exec := import("@platforma-sdk/workflow-tengo:exec")
+fallback := import("@platforma-sdk/workflow-tengo:exec.fallback")
+units := import("@platforma-sdk/workflow-tengo:units")
+retry := import(":retry")
+resources := import(":resources")
+
+TestAggregateRetries := func() {
+	for enabled in [false, true] {
+		cmd := exec.builder().resources(resources.aggregate(1))
+		cmd = retry.configure(cmd, func(queue) {
+			test.isEqual("heavy", queue)
+			return enabled
+		})
+		// Before input metrics resolve, the builder exposes the static fallback.
+		for i, gib in (enabled ? [8, 16, 32] : [8]) {
+			if i > 0 { cmd = cmd._fallbackEntries().OOM[0].builder }
+			test.isEqual(gib * units.GiB, fallback.ramBytes(cmd._ramRequest()))
+		}
+		test.isTrue(is_undefined(cmd._fallbackEntries()), "no additional retries")
+	}
+}
