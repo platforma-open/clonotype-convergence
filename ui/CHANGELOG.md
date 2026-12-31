@@ -1,5 +1,11 @@
 # @platforma-open/milaboratories.clonotype-convergence.ui
 
+## 2.1.2
+
+### Patch Changes
+
+- @platforma-open/milaboratories.clonotype-convergence.model@2.1.2
+
 ## 2.1.1
 
 ### Patch Changes

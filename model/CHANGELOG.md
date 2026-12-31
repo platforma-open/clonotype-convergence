@@ -1,5 +1,12 @@
 # @platforma-open/milaboratories.clonotype-convergence.model
 
+## 2.1.2
+
+### Patch Changes
+
+- Updated dependencies [bcbff8f]
+  - @platforma-open/milaboratories.clonotype-convergence.kind@2.1.1
+
 ## 2.1.1
 
 ### Patch Changes
